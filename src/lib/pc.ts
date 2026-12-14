@@ -253,6 +253,13 @@ const ITAD_OFFSETS = [0, 200, 400];
 const GOG_PAGES = [1, 2, 3, 4, 5, 6].map((page) => `discounted=eq:true&order=desc:trending&page=${page}`);
 
 export async function pcDeals(q: DealsQuery & { store: string }): Promise<{ cards: GameCard[]; pages: number; othersOk: boolean; featured: GameCard[] }> {
+  const { cards, othersOk, popular } = await pcCatalog(q.store);
+  return { ...sortAndPage(cards, q), othersOk, featured: pickFeatured(cards.filter((c) => popular.has(c.key))) };
+}
+
+/** Todas as ofertas de PC. `popular` = cards do topo da Steam. */
+export async function pcCatalog(store = ""): Promise<{ cards: GameCard[]; othersOk: boolean; popular: Set<string> }> {
+  const q = { store };
   const want = (s: Store) => !q.store || q.store === s.id;
   const none = { ok: [] as Offer[][], failed: 0 };
   const [steam, gog, ms, others] = await Promise.all([
@@ -279,10 +286,16 @@ export async function pcDeals(q: DealsQuery & { store: string }): Promise<{ card
   const cards = toCards(mixed);
   // a ordem da Steam é a de popularidade, então a vitrine sai do topo dela
   const popular = new Set((steam.ok[0] ?? []).map((o) => `pc:${gameKey(o.title)}`));
-  return { ...sortAndPage(cards, q), othersOk: !others.failed, featured: pickFeatured(cards.filter((c) => popular.has(c.key))) };
+  return { cards, othersOk: !others.failed, popular };
 }
 
 const TOP_PAGES = [0, 100, 200, 300].map((start) => `filter=topsellers&start=${start}&count=100`);
+
+/** Nome do jogo -> número dele na Steam, das listas de ofertas e de mais vendidos. */
+export async function steamIndex(): Promise<Map<string, string>> {
+  const { ok } = await pool([...STEAM_PAGES, ...TOP_PAGES], 2, steamList);
+  return new Map(ok.flat().map((o) => [gameKey(o.title), o.id]));
+}
 
 /** Jogos que a Steam mostra como lançados há mais tempo. */
 export async function oldGames(): Promise<Set<string>> {

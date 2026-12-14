@@ -14,6 +14,7 @@ import { Footer } from "./Footer";
 import { Header } from "./Header";
 import { Hero } from "./Hero";
 import { Mascot } from "./Mascot";
+import { NextGame } from "./NextGame";
 import { pickDrops, PriceDrops } from "./PriceDrops";
 import { Releases } from "./Releases";
 import { StoreStrip } from "./StoreStrip";
@@ -32,6 +33,7 @@ async function getJSON<T>(url: string, signal?: AbortSignal): Promise<T> {
 
 export function App() {
   const [platform, setPlatformState] = useState<Platform | null>(null); // null até ler o endereço da página
+  const [next, setNext] = useState(false); // aba "Próximo jogo"
   const [mode, setMode] = useState<Mode>({ kind: "deals" });
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [cards, setCards] = useState<Card[]>([]);
@@ -52,12 +54,24 @@ export function App() {
   const listRef = useRef(""); // lista na tela; descarta um "carregar mais" que chegou atrasado
 
   useEffect(() => {
-    const fromUrl = new URLSearchParams(location.search).get("plataforma");
+    const q = new URLSearchParams(location.search);
+    const fromUrl = q.get("plataforma");
     setPlatformState(isPlatform(fromUrl) ? fromUrl : "pc");
+    setNext(q.get("aba") === "proximo-jogo");
   }, []);
 
   // trocar de plataforma mantém a busca e zera os filtros, que mudam de uma para outra
-  const setPlatform = (p: Platform) => {
+  const setPlatform = (p: Platform | "next") => {
+    if (p === "next") {
+      setNext(true);
+      scrollTo({ top: 0 });
+      return history.replaceState(null, "", "?aba=proximo-jogo");
+    }
+    if (next) {
+      setNext(false);
+      scrollTo({ top: 0 });
+      if (p === platform) return history.replaceState(null, "", p === "pc" ? location.pathname : `?plataforma=${p}`);
+    }
     if (p === platform) return;
     setPlatformState(p);
     setFilters(DEFAULT_FILTERS);
@@ -148,6 +162,7 @@ export function App() {
   }, [busy, tick, platform, mode, filters.store]);
 
   const search = useCallback((q: string) => {
+    setNext(false);
     setMode({ kind: "search", q });
     requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }, []);
@@ -193,33 +208,37 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <LayoutGroup>
-        <Header platform={current} setPlatform={setPlatform} onSearch={search} />
+        <Header platform={next ? "next" : current} setPlatform={setPlatform} onSearch={search} />
         {/* acima do baiacu, que nada atrás do conteúdo; as margens vazias deixam o clique chegar nele */}
         <main className="pointer-events-none relative *:pointer-events-auto" style={{ zIndex: 10 }}>
-          <Hero platform={current} featured={featured} loading={loading} onSearch={search} onOpen={setOpen} />
+          {next ? (
+            <NextGame onOpen={setOpen} />
+          ) : (
+            <>
+              <Hero platform={current} featured={featured} loading={loading} onSearch={search} onOpen={setOpen} />
 
-          {platform === "pc" && !isSearch && <StoreStrip onPick={pickStore} />}
+              {platform === "pc" && !isSearch && <StoreStrip onPick={pickStore} />}
 
-          {/* a PlayStation Store não informa a data de lançamento */}
-          {platform && !isSearch && platform !== "giftcards" && platform !== "playstation" && <Releases key={platform} platform={platform} onOpen={setOpen} />}
+              {/* a PlayStation Store não informa a data de lançamento */}
+              {platform && !isSearch && platform !== "giftcards" && platform !== "playstation" && <Releases key={platform} platform={platform} onOpen={setOpen} />}
 
-          {!isSearch && drops.length > 0 && <PriceDrops cards={drops} onOpen={setOpen} />}
+              {!isSearch && drops.length > 0 && <PriceDrops cards={drops} onOpen={setOpen} />}
 
-          <section ref={resultsRef} className="mx-auto max-w-6xl scroll-mt-24 px-5 pb-24 sm:px-8">
-            <div className="halo mb-6 flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <AnimatePresence mode="wait">
-                  <motion.h2
-                    key={`${current}-${isSearch ? mode.q : "deals"}`}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    transition={{ duration: 0.35 }}
-                    className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl"
-                  >
-                    {isSearch ? (
-                      <>
-                        Preços de <span className="text-neon">“{mode.q}”</span>{!isPC && !isGift && ` no ${info.label}`}
+              <section ref={resultsRef} className="mx-auto max-w-6xl scroll-mt-24 px-5 pb-24 sm:px-8">
+                <div className="halo mb-6 flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <AnimatePresence mode="wait">
+                      <motion.h2
+                        key={`${current}-${isSearch ? mode.q : "deals"}`}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                        transition={{ duration: 0.35 }}
+                        className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl"
+                      >
+                        {isSearch ? (
+                          <>
+                            Preços de <span className="text-neon">“{mode.q}”</span>{!isPC && !isGift && ` no ${info.label}`}
                       </>
                     ) : (
                       isPC ? "Promoções de hoje" : isGift ? "Escolha o gift card" : current === "playstation" ? "Jogos de PlayStation" : `Promoções de ${info.label}`
@@ -301,12 +320,15 @@ export function App() {
               </div>
             )}
           </section>
+            </>
+          )}
         </main>
 
         <Footer />
 
         <GameModal card={open} onClose={close} />
-        <Mascot loading={loading || arriving || (busy && !cards.length)} searching={isSearch} failed={!!error} cards={cards} open={open} />
+        {/* na aba do próximo jogo o baiacu é o apresentador, dentro da página */}
+        {!next && <Mascot loading={loading || arriving || (busy && !cards.length)} searching={isSearch} failed={!!error} cards={cards} open={open} />}
       </LayoutGroup>
     </MotionConfig>
   );

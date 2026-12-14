@@ -23,8 +23,8 @@ export function Logo({ compact, className }: { compact?: boolean; className: str
 }
 
 type Props = {
-  platform: Platform;
-  setPlatform: (p: Platform) => void;
+  platform: Platform | "next";
+  setPlatform: (p: Platform | "next") => void;
   onSearch: (q: string) => void;
 };
 

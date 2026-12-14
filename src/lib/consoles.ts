@@ -20,6 +20,9 @@ const PAGE_SIZE = 24;
 
 /** Produto de uma loja oficial, antes de virar card. */
 export type Product = { id: string; title: string; image: string; fallback?: string; square?: boolean; price: number; normal: number; link: string; released?: number };
+/** O que a própria loja diz do jogo: usado para recomendar o próximo jogo. */
+export type StoreTraits = { genres: string[]; rating?: number; multiplayer?: boolean };
+type WithTraits = Product & { traits?: StoreTraits };
 
 export const clean = (s: string) => norm(s.replace(/['’]/g, ""));
 /** Nome sem plataforma, para casar a loja oficial com a Nuuvem. */
@@ -75,6 +78,9 @@ type XboxSummary = {
   title: string;
   availableOn?: string[];
   releaseDate?: string;
+  categories?: string[];
+  averageRating?: number;
+  ratingCount?: number;
   images?: Record<string, { url: string } | undefined>;
   specificPrices?: { purchaseable?: { listPrice: number; msrp: number; currency: string; eligibilityInfo?: { eligibility: string } }[] };
 };
@@ -100,7 +106,7 @@ function sliceJSON(s: string, start: number): string {
 // cada ordenação ou gênero da página de ofertas mostra 25 jogos
 const XBOX_DEAL_VIEWS = ["?orderby=WishlistCountTotal+desc", "", "?orderby=ReleaseDate+desc", "?Genre=Shooter", "?Genre=Action+%26+adventure", "?orderby=Title+Asc"];
 
-async function xboxDeals(view: string): Promise<(Product & { on: string[] })[]> {
+async function xboxDeals(view: string): Promise<(WithTraits & { on: string[] })[]> {
   "use cache";
   cacheLife({ stale: 300, revalidate: 3600, expire: 14400 });
   const html = await fetchText(`https://www.xbox.com/pt-BR/games/browse/DynamicChannel.GameDeals${view}`);
@@ -114,7 +120,9 @@ async function xboxDeals(view: string): Promise<(Product & { on: string[] })[]> 
     const o = offers.sort((a, b) => a.listPrice - b.listPrice)[0];
     const art = p.images?.superHeroArt?.url ?? p.images?.boxArt?.url;
     if (!o || !art) return [];
-    return [{ on: p.availableOn ?? [], released: releaseTime(p.releaseDate), id: p.productId, title: p.title, image: xboxImage(art), square: !p.images?.superHeroArt, price: o.listPrice, normal: Math.max(o.msrp, o.listPrice), link: xboxLink(p.productId) }];
+    // nota de 0 a 5 dada por quem comprou; com poucas avaliações ela não diz muito
+    const traits: StoreTraits = { genres: p.categories ?? [], rating: (p.ratingCount ?? 0) >= 20 && p.averageRating ? p.averageRating * 20 : undefined };
+    return [{ traits, on: p.availableOn ?? [], released: releaseTime(p.releaseDate), id: p.productId, title: p.title, image: xboxImage(art), square: !p.images?.superHeroArt, price: o.listPrice, normal: Math.max(o.msrp, o.listPrice), link: xboxLink(p.productId) }];
   });
 }
 
@@ -181,7 +189,16 @@ export async function xboxSearch(q: string, device: "Windows.Xbox" | "Windows.De
 
 const NIN = "https://www.nintendo.com/pt-br/store";
 type NinPrices = { currency: string; finalPrice: number | null; regularPrice: number | null };
-type NinProduct = { releaseDate?: string; name: string; urlKey: string; prices?: NinPrices; productImage?: { publicId: string }; topLevelCategory?: { code: string } };
+type NinProduct = {
+  releaseDate?: string;
+  name: string;
+  urlKey: string;
+  prices?: NinPrices;
+  productImage?: { publicId: string };
+  topLevelCategory?: { code: string };
+  genres?: { code: string }[];
+  playerCount?: string | null;
+};
 
 const nextData = (html: string) => {
   const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
@@ -189,7 +206,7 @@ const nextData = (html: string) => {
   return JSON.parse(m[1]);
 };
 
-function ninProduct(p: NinProduct, prices: NinPrices | undefined): Product | null {
+function ninProduct(p: NinProduct, prices: NinPrices | undefined): WithTraits | null {
   if (!prices || prices.currency !== "BRL" || prices.finalPrice == null || !p.productImage) return null;
   if (p.topLevelCategory && p.topLevelCategory.code !== "GAMES") return null;
   return {
@@ -201,6 +218,7 @@ function ninProduct(p: NinProduct, prices: NinPrices | undefined): Product | nul
     price: prices.finalPrice,
     normal: Math.max(prices.finalPrice, prices.regularPrice ?? 0),
     link: `${NIN}/products/${p.urlKey}/`,
+    traits: { genres: (p.genres ?? []).map((g) => g.code), multiplayer: p.playerCount ? !/um jogador/i.test(p.playerCount) : undefined },
   };
 }
 
@@ -344,17 +362,24 @@ export async function consoleDeals(p: ConsolePlatform, q: DealsQuery): Promise<{
     return { cards, featured: pickFeatured(cards), pages: Math.ceil(PS_CATALOG.length / PAGE_SIZE) };
   }
 
+  const { cards } = await consoleCatalog(p);
+  return { ...sortAndPage(cards, q), featured: pickFeatured(cards) };
+}
+
+/** Todas as ofertas da plataforma, com o que a loja diz de cada jogo (pela chave do card). */
+export async function consoleCatalog(p: ConsolePlatform): Promise<{ cards: GameCard[]; traits: Map<string, StoreTraits> }> {
   const source =
     p === "playstation" ? pool(PS_CATALOG, 6, async (x) => [await psProduct(x.id)])
     : p === "xbox" ? xboxDealList("Xbox").then((list) => ({ ok: [list] }), () => ({ ok: [] as Product[][] }))
     : pool(NIN_DEAL_PAGES, 2, ninDeals);
   const [r, nuuvem] = await Promise.all([source, nuuvemFor(p)]);
-  const products = (r.ok.flat() as (Product | null)[]).filter((x) => x !== null);
+  const products = (r.ok.flat() as (WithTraits | null)[]).filter((x) => x !== null);
   if (!products.length && !nuuvem.length) throw new Error("As lojas não responderam");
 
   let cards = toCards(p, products, nuuvem, (n) => n.price < n.normal);
   if (p !== "playstation") cards = cards.filter((c) => c.rows[0].savings > 0);
-  return { ...sortAndPage(cards, q), featured: pickFeatured(cards) };
+  const traits = new Map(products.flatMap((x) => (x.traits ? [[`${p}:${x.id}`, x.traits] as const] : [])));
+  return { cards, traits };
 }
 
 /** PlayStation e Nintendo são lidas uma página por jogo, então os primeiros aparecem antes de ler todas. */
