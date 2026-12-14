@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-bricolage);
+}
+
+@theme {
+  --color-ink: #060509;
+  --color-panel: #0d0b13;
+  --color-panel-2: #141120;
+  --color-line: rgb(255 255 255 / 0.07);
+  --color-mute: #8d86a3;
+  --color-glow: #a855f7;
+  --color-neon: #c084fc;
+  --color-deal: #b8f536; /* só para preço e desconto; o roxo fica para o resto */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-aurora: aurora 18s ease-in-out infinite alternate;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+
+  @keyframes aurora {
+    0% { transform: translate3d(-8%, -4%, 0) scale(1); }
+    50% { transform: translate3d(6%, 4%, 0) scale(1.15); }
+    100% { transform: translate3d(-4%, 8%, 0) scale(0.95); }
+  }
+  @keyframes shimmer {
+    to { background-position: -200% 0; }
+  }
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  background: var(--color-ink);
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-ink);
+  color: #ece9f5;
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+::selection {
+  background: rgb(168 85 247 / 0.45);
+  color: white;
+}
+
+/* brilho roxo que segue o mouse nos cards (as variáveis vêm do componente) */
+.spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0%), rgb(192 132 252 / 0.75), transparent 60%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+  z-index: 2;
+}
+.spotlight:hover::before {
+  opacity: 1;
+}
+
+/* contorno da cor do fundo: não aparece, mas recorta o texto quando o baiacu passa atrás */
+.halo {
+  -webkit-text-stroke: 6px var(--color-ink);
+  paint-order: stroke fill;
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #0d0b13 0%, #1a1626 50%, #0d0b13 100%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
