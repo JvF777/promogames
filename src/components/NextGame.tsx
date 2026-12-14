@@ -31,7 +31,8 @@ import { GENRES, type Answers, type Genre, type Pick } from "@/lib/next-game-qui
 import type { GameCard as Card } from "@/lib/types";
 import { Cover, StoreIcon } from "./Cover";
 import { GameCard } from "./GameCard";
-import { ScoreBadge } from "./MetacriticBadge";
+import { useScores } from "@/lib/scores";
+import { MetaTag, ScoreBadge } from "./MetacriticBadge";
 
 type Icon = ComponentType<{ className?: string }>;
 type Option<T extends string> = {
@@ -812,7 +813,10 @@ function Reel({ picks, winner, onDone }: { picks: Pick[]; winner: number; onDone
                   className={`absolute inset-0 size-full ${p.card.square ? "object-contain" : "object-cover"}`}
                 />
               </div>
-              <p className="truncate px-2.5 py-2 text-xs font-medium text-white/90">{p.card.title}</p>
+              <p className="flex items-center gap-2 px-2.5 py-2 text-xs font-medium text-white/90">
+                <span className="truncate">{p.card.title}</span>
+                <MetaTag card={p.card} variant="mini" className="ml-auto" />
+              </p>
             </div>
           </div>
         ))}
@@ -848,7 +852,9 @@ function ReelWaiting() {
 /* ---------------- resultado ---------------- */
 
 function Result({ pick, onOpen }: { pick: Pick; onOpen: (c: Card) => void }) {
-  const { card, match, why, metacritic } = pick;
+  const { card, match, why } = pick;
+  const scores = useScores(card);
+  const metacritic = scores?.metacritic ?? pick.metacritic;
   const best = card.rows[0];
   const [shown, setShown] = useState(0);
   useEffect(() => {
@@ -881,6 +887,7 @@ function Result({ pick, onOpen }: { pick: Pick; onOpen: (c: Card) => void }) {
           <Cover src={card.image} fallback={card.fallback} alt="" className={`absolute inset-0 size-full ${card.square ? "object-contain" : "object-cover"}`} />
         </div>
         <span className="absolute left-3 top-3 rounded-lg bg-deal px-2 py-1 text-xs font-bold text-ink">-{best.savings}%</span>
+        <MetaTag card={card} variant="cover" big className="absolute right-3 top-3" />
       </motion.button>
 
       <div>
@@ -937,8 +944,18 @@ function Result({ pick, onOpen }: { pick: Pick; onOpen: (c: Card) => void }) {
           <span className="inline-flex items-center gap-1.5 text-sm text-mute">
             <StoreIcon src={best.store.icon} name={best.store.name} /> {best.store.name}
           </span>
-          {metacritic && <ScoreBadge m={metacritic} source="metacritic" />}
         </div>
+        {(metacritic || scores?.opencritic) && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.6, duration: 0.4 }}
+            className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2"
+          >
+            {metacritic && <ScoreBadge m={metacritic} source="metacritic" />}
+            {scores?.opencritic && <ScoreBadge m={scores.opencritic} source="opencritic" />}
+          </motion.div>
+        )}
         <button
           type="button"
           onClick={() => onOpen(card)}
