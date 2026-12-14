@@ -5,12 +5,19 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { Platform } from "@/lib/platforms";
 import { PlatformTabs } from "./PlatformTabs";
 
-/** Logo completa; com `compact`, só o mascote no celular, onde ela não cabe ao lado das abas. */
+/**
+ * Logo completa; com `compact`, só o mascote no celular, onde ela não cabe ao lado das abas.
+ * Leva à página inicial: ofertas de PC, sem busca nem filtros. Sem recarregar a página.
+ */
 export function Logo({ compact, className }: { compact?: boolean; className: string }) {
   return (
     <a
-      href="#"
-      onClick={() => window.scrollTo({ top: 0 })}
+      href="/"
+      onClick={(e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; // abrir em outra aba continua funcionando
+        e.preventDefault();
+        dispatchEvent(new Event("promogames:inicio"));
+      }}
       className="shrink-0 rounded-lg transition-transform duration-300 ease-out-expo hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neon"
       aria-label="PromoGames, início"
     >

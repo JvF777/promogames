@@ -60,6 +60,28 @@ export function App() {
     setNext(q.get("aba") === "proximo-jogo");
   }, []);
 
+  // a logo volta para o começo de tudo
+  useEffect(() => {
+    const home = () => {
+      setNext(false);
+      setMode({ kind: "deals" });
+      setFilters(DEFAULT_FILTERS);
+      setOpen(null);
+      if (platform !== "pc") {
+        setPlatformState("pc");
+        setCards([]);
+        setFeatured([]);
+        setDrops([]);
+        setBusy(false);
+        setLoading(true);
+      }
+      history.replaceState(null, "", location.pathname);
+      scrollTo({ top: 0, behavior: "smooth" });
+    };
+    addEventListener("promogames:inicio", home);
+    return () => removeEventListener("promogames:inicio", home);
+  }, [platform]);
+
   // trocar de plataforma mantém a busca e zera os filtros, que mudam de uma para outra
   const setPlatform = (p: Platform | "next") => {
     if (p === "next") {
