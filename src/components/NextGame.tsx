@@ -383,7 +383,7 @@ export function NextGame({ onOpen }: { onOpen: (c: Card) => void }) {
 
         <div
           data-quiz
-          className="relative min-h-[420px] overflow-hidden rounded-3xl border border-line bg-panel/90 p-5 shadow-[0_40px_120px_-60px_rgba(168,85,247,0.6)] backdrop-blur sm:p-8"
+          className="relative overflow-hidden sm:min-h-[420px] rounded-3xl border border-line bg-panel/90 p-5 shadow-[0_40px_120px_-60px_rgba(168,85,247,0.6)] backdrop-blur sm:p-8"
         >
           <AnimatePresence mode="wait" custom={dir} initial={false}>
             {phase === "quiz" && (
@@ -432,13 +432,14 @@ export function NextGame({ onOpen }: { onOpen: (c: Card) => void }) {
                   )}
                   {step === 2 && (
                     <>
-                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                      <div className="grid auto-rows-fr grid-cols-2 gap-2.5 sm:grid-cols-4">
                         {GENRES.map((g) => {
                           const look = GENRE_LOOK[g.id];
                           const on = a.genres.includes(g.id);
                           return (
                             <Tile
                               key={g.id}
+                              stack
                               on={on}
                               icon={look.icon}
                               label={g.label}
@@ -624,10 +625,11 @@ function Progress({ step }: { step: number }) {
 function Choices<T extends string>({ options, pick, cols }: { options: Option<T>[]; pick: (o: Option<T>) => void; cols: string }) {
   const [picked, setPicked] = useState<T | null>(null);
   return (
-    <div className={`grid gap-2.5 ${cols}`}>
+    <div className={`grid auto-rows-fr gap-2.5 ${cols}`}>
       {options.map((o) => (
         <Tile
           key={o.id}
+          stack={cols.startsWith("grid-cols-2")}
           on={picked === o.id}
           icon={o.icon}
           label={o.label}
@@ -643,7 +645,7 @@ function Choices<T extends string>({ options, pick, cols }: { options: Option<T>
   );
 }
 
-function Tile({ on, icon: I, label, hint, onClick }: { on: boolean; icon?: Icon; label: string; hint?: string; onClick: () => void }) {
+function Tile({ on, icon: I, label, hint, stack, onClick }: { on: boolean; icon?: Icon; label: string; hint?: string; stack?: boolean; onClick: () => void }) {
   return (
     <motion.button
       type="button"
@@ -653,7 +655,7 @@ function Tile({ on, icon: I, label, hint, onClick }: { on: boolean; icon?: Icon;
       whileTap={{ scale: 0.96 }}
       animate={on ? { scale: [1, 1.04, 1] } : { scale: 1 }}
       transition={{ duration: 0.3 }}
-      className={`group relative flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon ${
+      className={`group relative flex min-h-16 cursor-pointer gap-3 rounded-2xl border px-4 py-3.5 text-left ${stack ? "flex-col items-start sm:flex-row sm:items-center" : "items-center"} transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon ${
         on ? "border-violet-400/60 bg-violet-500/20 text-white" : "border-line bg-panel-2/70 text-white/90 hover:border-violet-400/30 hover:bg-violet-500/10"
       }`}
     >
