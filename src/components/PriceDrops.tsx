@@ -5,6 +5,7 @@ import { lookAhead } from "@/lib/comparison";
 import { fmt } from "@/lib/format";
 import { gsap, MOTION_OK, useGSAP } from "@/lib/gsap";
 import type { GameCard } from "@/lib/types";
+import { MetaTag } from "./MetacriticBadge";
 import { Cover, StoreIcon } from "./Cover";
 
 /** Os jogos da lista com a maior diferença em reais, fora os que já estão na vitrine. */
@@ -82,6 +83,7 @@ export function PriceDrops({ cards, onOpen }: { cards: GameCard[]; onOpen: (c: G
                     <span className="mt-1.5 flex items-center gap-2 text-sm text-mute">
                       <StoreIcon src={best.store.icon} name={best.store.name} />
                       {best.store.name}
+                      <MetaTag card={c} variant="inline" className="ml-2" />
                     </span>
                   </span>
                   <span className="font-mono text-2xl font-bold tabular-nums tracking-tight text-deal sm:text-4xl">

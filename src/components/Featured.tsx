@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { lookAhead } from "@/lib/comparison";
 import { fmt } from "@/lib/format";
 import type { GameCard } from "@/lib/types";
+import { MetaTag } from "./MetacriticBadge";
 import { Cover, StoreIcon } from "./Cover";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -68,6 +69,7 @@ export function Featured({ cards, loading, onOpen }: { cards: GameCard[]; loadin
               -{best.savings}%
             </span>
           )}
+          <MetaTag key={card.key} card={card} variant="cover" big className="absolute right-4 top-4" />
         </div>
         <div className="flex flex-1 flex-wrap items-center justify-between gap-x-6 gap-y-4 px-5 py-4 text-left sm:px-6">
           <div className="min-w-0 flex-1 basis-56">
@@ -127,6 +129,7 @@ export function Featured({ cards, loading, onOpen }: { cards: GameCard[]; loadin
                     <span className="mt-0.5 flex items-baseline gap-2 font-mono text-[13px]">
                       <span className="font-bold text-deal">{fmt(c.rows[0].price)}</span>
                       {c.rows[0].savings > 0 && <span className="text-mute">-{c.rows[0].savings}%</span>}
+                      <MetaTag card={c} variant="mini" className="ml-auto self-center" />
                     </span>
                   </span>
                   {on && playing && (
