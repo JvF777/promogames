@@ -1,21 +1,19 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { gsap, useGSAP } from "@/lib/gsap";
 import { PC_STORES } from "@/lib/stores";
 import { StoreIcon } from "./Cover";
 
 /**
- * Todas as lojas comparadas no PC. No computador a faixa anda com o scroll. No celular ela anda sozinha, em loop:
- * o dedo para a faixa, arrasta e toca numa loja; ao soltar, ela volta a andar.
+ * Todas as lojas comparadas no PC. A faixa anda sozinha, em loop. O mouse em cima ou o dedo param a faixa,
+ * para dar tempo de escolher ou arrastar; ao sair ou soltar, ela volta a andar.
  */
 export function StoreStrip({ onPick }: { onPick: (store: string) => void }) {
-  const box = useRef<HTMLElement>(null);
   const row = useRef<HTMLUListElement>(null);
   const strip = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = strip.current!;
-    const mq = matchMedia("(max-width: 1023px) and (prefers-reduced-motion: no-preference)");
+    const mq = matchMedia("(prefers-reduced-motion: no-preference)");
     const SPEED = 28; // px por segundo
     let pos = el.scrollLeft;
     let held = false;
@@ -46,14 +44,15 @@ export function StoreStrip({ onPick }: { onPick: (store: string) => void }) {
       held = true;
       clearTimeout(resume);
     };
-    // espera o arrasto com o dedo terminar de deslizar antes de seguir de onde parou
-    const release = () => {
+    // depois do dedo, espera o arrasto terminar de deslizar antes de seguir de onde parou
+    const release = (e?: Event) => {
       clearTimeout(resume);
+      const wait = e?.type === "mouseleave" ? 300 : 1800;
       resume = setTimeout(() => {
         const loop = width();
         pos = el.scrollLeft >= loop ? el.scrollLeft - loop : el.scrollLeft;
         held = false;
-      }, 1800);
+      }, wait);
     };
     const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
     io.observe(el);
@@ -63,6 +62,8 @@ export function StoreStrip({ onPick }: { onPick: (store: string) => void }) {
     el.addEventListener("pointercancel", release);
     el.addEventListener("touchend", release);
     el.addEventListener("focusin", hold);
+    el.addEventListener("mouseenter", hold);
+    el.addEventListener("mouseleave", release);
     el.addEventListener("focusout", release);
     frame = requestAnimationFrame(tick);
     return () => {
@@ -76,27 +77,15 @@ export function StoreStrip({ onPick }: { onPick: (store: string) => void }) {
       el.removeEventListener("pointercancel", release);
       el.removeEventListener("touchend", release);
       el.removeEventListener("focusin", hold);
+      el.removeEventListener("mouseenter", hold);
+      el.removeEventListener("mouseleave", release);
       el.removeEventListener("focusout", release);
     };
   }, []);
 
-  useGSAP(
-    () => {
-      gsap.matchMedia().add("(min-width: 1024px) and (prefers-reduced-motion: no-preference)", () => {
-        const over = () => Math.max(0, row.current!.scrollWidth - row.current!.parentElement!.clientWidth);
-        gsap.to(row.current, {
-          x: () => -over(),
-          ease: "none",
-          scrollTrigger: { trigger: box.current, start: "clamp(top 90%)", end: "top 15%", scrub: 0.6, invalidateOnRefresh: true },
-        });
-      });
-    },
-    { scope: box },
-  );
-
   return (
-    <section ref={box} aria-label="Ver ofertas por loja" className="halo mb-16 border-y border-line">
-      <div ref={strip} className="scrollbar-none overflow-x-auto lg:motion-safe:overflow-x-hidden">
+    <section aria-label="Ver ofertas por loja" className="halo mb-16 border-y border-line">
+      <div ref={strip} className="scrollbar-none overflow-x-auto [mask-image:linear-gradient(to_right,transparent,#000_5%,#000_95%,transparent)]">
         <ul ref={row} className="flex w-max items-center gap-2 px-5 py-3 sm:px-8">
           {PC_STORES.map((s) => (
             <li key={s.id}>
@@ -109,9 +98,10 @@ export function StoreStrip({ onPick }: { onPick: (store: string) => void }) {
               </button>
             </li>
           ))}
-          {/* segunda volta da faixa no celular, para o loop não ter emenda */}
-          {PC_STORES.map((s) => (
-            <li key={`copia-${s.id}`} aria-hidden className="lg:hidden motion-reduce:hidden">
+          {/* mais duas voltas: o loop não tem emenda nem em tela muito larga */}
+          {[1, 2].flatMap((n) =>
+            PC_STORES.map((s) => (
+            <li key={`${n}-${s.id}`} aria-hidden className="motion-reduce:hidden">
               <button
                 onClick={() => onPick(s.id)}
                 tabIndex={-1}
@@ -121,7 +111,8 @@ export function StoreStrip({ onPick }: { onPick: (store: string) => void }) {
                 {s.name}
               </button>
             </li>
-          ))}
+          )),
+          )}
         </ul>
       </div>
     </section>
