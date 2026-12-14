@@ -32,6 +32,19 @@ export const gameKey = (s: string) =>
     .replace(/\s+/g, " ")
     .trim();
 export const queryWords = (q: string) => clean(q).split(" ").filter(Boolean);
+
+/** Nomes que as pessoas ainda usam: o FIFA virou EA Sports FC em 2023 (do FC 24 em diante). */
+export const knownAs = (q: string) =>
+  q
+    .replace(/\bfifa\b(?!\s*(1\d|2[0-3])\b)/i, "EA Sports FC")
+    .replace(/^cod\b/i, "Call of Duty");
+
+/** Ordens diferentes das palavras: a busca da Microsoft só acha o jogo com elas na ordem do nome. */
+const orders = (ws: string[]): string[] => {
+  if (ws.length < 2 || ws.length > 3) return [];
+  const all = ws.length === 2 ? [[ws[1], ws[0]]] : [[0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].map((o) => o.map((i) => ws[i]));
+  return all.map((o) => o.join(" "));
+};
 export const matches = (name: string, ws: string[]) => {
   const tokens = clean(name).split(" ");
   // números precisam bater inteiros ("2" não casa com "2077")
@@ -383,7 +396,8 @@ export async function consoleCatalog(p: ConsolePlatform): Promise<{ cards: GameC
 }
 
 /** PlayStation e Nintendo são lidas uma página por jogo, então os primeiros aparecem antes de ler todas. */
-export async function consoleSearch(p: ConsolePlatform, q: string, emit: Emit<{ cards: GameCard[] }>): Promise<void> {
+export async function consoleSearch(p: ConsolePlatform, typed: string, emit: Emit<{ cards: GameCard[] }>): Promise<void> {
+  const q = knownAs(typed);
   const ws = queryWords(q);
   if (!ws.length) return emit({ cards: [], done: true });
   const nuuvem = await nuuvemFor(p); // já está guardado, não espera pela loja
@@ -392,7 +406,17 @@ export async function consoleSearch(p: ConsolePlatform, q: string, emit: Emit<{ 
     if (cards.length) emit({ cards, done: false });
   };
   const official = async (): Promise<Product[]> => {
-    if (p === "xbox") return xboxSearch(q.toLowerCase().replace(/’/g, "'"), "Windows.Xbox");
+    if (p === "xbox") {
+      const found = await xboxSearch(q.toLowerCase().replace(/’/g, "'"), "Windows.Xbox");
+      if (found.length >= 3) return found;
+      // poucos resultados: tenta as palavras em outra ordem e procura também nas promoções já lidas
+      const more = await Promise.all([
+        ...orders(ws).map((t) => xboxSearch(t, "Windows.Xbox").catch(() => [])),
+        xboxDealList("Xbox").catch(() => []),
+      ]);
+      const seen = new Set(found.map((x) => x.id));
+      return [...found, ...more.flat().filter((x) => matches(x.title, ws) && !seen.has(x.id) && seen.add(x.id))];
+    }
     if (p === "switch") return ninSearch(q, onReady);
     const hits = PS_CATALOG.filter((x) => matches(x.name, ws));
     const r = await pool(hits, 6, (x) => psProduct(x.id), onReady);

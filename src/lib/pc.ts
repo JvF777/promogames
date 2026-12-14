@@ -7,6 +7,7 @@ import {
   pct,
   pickFeatured,
   pickReleases,
+  knownAs,
   queryWords,
   sortAndPage,
   xboxDealList,
@@ -364,7 +365,8 @@ async function findOffers(q: string, steamFirst: boolean, onFound: (f: Found) =>
   ]);
 }
 
-export async function pcSearch(q: string, emit: Emit<{ cards: GameCard[]; othersOk: boolean }>): Promise<void> {
+export async function pcSearch(typed: string, emit: Emit<{ cards: GameCard[]; othersOk: boolean }>): Promise<void> {
+  const q = knownAs(typed);
   const ws = queryWords(q);
   if (!ws.length) return emit({ cards: [], othersOk: true, done: true });
   await findOffers(q, true, ({ offers, failed, done }) => emit({ cards: toCards(offers.filter((o) => matches(o.title, ws))), othersOk: !failed.includes(OTHERS), done }));
