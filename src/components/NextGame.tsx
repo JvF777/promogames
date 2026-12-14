@@ -31,6 +31,7 @@ import { GENRES, type Answers, type Genre, type Pick } from "@/lib/next-game-qui
 import type { GameCard as Card } from "@/lib/types";
 import { Cover, StoreIcon } from "./Cover";
 import { GameCard } from "./GameCard";
+import { MetacriticBadge } from "./MetacriticBadge";
 
 type Icon = ComponentType<{ className?: string }>;
 type Option<T extends string> = {
@@ -847,7 +848,7 @@ function ReelWaiting() {
 /* ---------------- resultado ---------------- */
 
 function Result({ pick, onOpen }: { pick: Pick; onOpen: (c: Card) => void }) {
-  const { card, match, why } = pick;
+  const { card, match, why, metacritic } = pick;
   const best = card.rows[0];
   const [shown, setShown] = useState(0);
   useEffect(() => {
@@ -910,7 +911,7 @@ function Result({ pick, onOpen }: { pick: Pick; onOpen: (c: Card) => void }) {
         </div>
 
         <ul className="mt-5 flex flex-wrap gap-2">
-          {why.map((w, i) => (
+          {why.filter((w) => !metacritic || !w.endsWith("no Metacritic")).map((w, i) => (
             <motion.li
               key={w}
               initial={{ opacity: 0, y: 8, scale: 0.9 }}
@@ -936,6 +937,7 @@ function Result({ pick, onOpen }: { pick: Pick; onOpen: (c: Card) => void }) {
           <span className="inline-flex items-center gap-1.5 text-sm text-mute">
             <StoreIcon src={best.store.icon} name={best.store.name} /> {best.store.name}
           </span>
+          {metacritic && <MetacriticBadge m={metacritic} pcOnly={!card.pc} />}
         </div>
         <button
           type="button"

@@ -5,6 +5,7 @@ import { consoleCatalog, gameKey, type StoreTraits } from "./consoles";
 import { getJSON } from "./http";
 import { GENRES, type Answers, type Genre, type Pick, type Style } from "./next-game-quiz";
 import { pcCatalog, steamIndex } from "./pc";
+import { baseKey, metacriticOf } from "./metacritic";
 import { pool } from "./pool";
 import type { GameCard } from "./types";
 
@@ -37,13 +38,6 @@ const classify = (words: string[], traits: Traits) => {
     for (const s of Object.keys(STYLE_MATCH) as Style[]) if (STYLE_MATCH[s].test(k)) traits.styles.add(s);
   }
 };
-
-/** Nome sem plataforma nem edição, para achar na Steam o mesmo jogo de um console. */
-const baseKey = (title: string) =>
-  gameKey(title)
-    .replace(/\b(ps4|ps5|para|e|edicao|edition|definitiva|definitive|ultimate|deluxe|standard|digital|gold|complete|completa|goty|game of the year|bundle|pacote|cross gen)\b/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 
 /* ---------------- Steam ---------------- */
 
@@ -189,5 +183,15 @@ export async function nextGames(a: Answers): Promise<{ picks: Pick[]; total: num
     return p ? [p] : [];
   });
   picks.sort((x, y) => y.match - x.match || y.card.rows[0].savings - x.card.rows[0].savings);
-  return { picks: picks.slice(0, 12), total: picks.length };
+  const top = picks.slice(0, 12);
+
+  // nota do Metacritic dos que vão para a roleta
+  await pool(top, 4, async (p) => {
+    const id = apps.get(p.card.key);
+    const m = id ? await metacriticOf(id).catch(() => null) : null;
+    if (!m) return;
+    p.metacritic = m;
+    if (m.score >= 75) p.why.splice(p.why.length - 1, 0, `Nota ${m.score} no Metacritic`);
+  });
+  return { picks: top, total: picks.length };
 }

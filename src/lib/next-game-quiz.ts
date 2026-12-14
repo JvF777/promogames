@@ -23,7 +23,7 @@ export type Answers = {
 };
 
 /** Um jogo sugerido: quanto combina (0 a 99) e por quê. */
-export type Pick = { card: GameCard; match: number; why: string[] };
+export type Pick = { card: GameCard; match: number; why: string[]; metacritic?: { score: number; url: string } };
 
 const GENRE_IDS: string[] = GENRES.map((g) => g.id);
 

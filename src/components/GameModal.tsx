@@ -7,12 +7,14 @@ import { fmt } from "@/lib/format";
 import type { GameCard } from "@/lib/types";
 import { Cover, StoreIcon } from "./Cover";
 import { GiftArt } from "./GiftArt";
+import { MetacriticBadge, useMetacritic } from "./MetacriticBadge";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 export function GameModal({ card, onClose }: { card: GameCard | null; onClose: () => void }) {
   const current = useComparison(card?.pc ? card.title : null); // nas outras guias o card já traz todas as lojas
   const checking = !!card?.pc && !current?.done;
+  const meta = useMetacritic(card);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -84,9 +86,18 @@ export function GameModal({ card, onClose }: { card: GameCard | null; onClose: (
                 </button>
                 <div className="px-5 pb-1 pt-5 sm:px-7">
                   <h2 className="font-display text-2xl font-bold leading-tight text-white sm:text-3xl">{card.title}</h2>
-                  <p className="mt-1 text-sm text-mute">
-                    {checking ? "Conferindo as outras lojas…" : rows.length > 1 ? `Comparado em ${rows.length} lojas` : "Encontrado em 1 das lojas que comparamos"}
-                  </p>
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <p className="text-sm text-mute">
+                      {checking ? "Conferindo as outras lojas…" : rows.length > 1 ? `Comparado em ${rows.length} lojas` : "Encontrado em 1 das lojas que comparamos"}
+                    </p>
+                    <AnimatePresence>
+                      {meta && (
+                        <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", bounce: 0.4, duration: 0.5 }}>
+                          <MetacriticBadge m={meta} pcOnly={!card.pc} />
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
                 </div>
               </div>
 
