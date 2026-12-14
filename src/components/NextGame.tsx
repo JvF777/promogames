@@ -31,7 +31,7 @@ import { GENRES, type Answers, type Genre, type Pick } from "@/lib/next-game-qui
 import type { GameCard as Card } from "@/lib/types";
 import { Cover, StoreIcon } from "./Cover";
 import { GameCard } from "./GameCard";
-import { MetacriticBadge } from "./MetacriticBadge";
+import { ScoreBadge } from "./MetacriticBadge";
 
 type Icon = ComponentType<{ className?: string }>;
 type Option<T extends string> = {
@@ -937,7 +937,7 @@ function Result({ pick, onOpen }: { pick: Pick; onOpen: (c: Card) => void }) {
           <span className="inline-flex items-center gap-1.5 text-sm text-mute">
             <StoreIcon src={best.store.icon} name={best.store.name} /> {best.store.name}
           </span>
-          {metacritic && <MetacriticBadge m={metacritic} pcOnly={!card.pc} />}
+          {metacritic && <ScoreBadge m={metacritic} source="metacritic" />}
         </div>
         <button
           type="button"

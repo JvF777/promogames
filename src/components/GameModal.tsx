@@ -7,14 +7,15 @@ import { fmt } from "@/lib/format";
 import type { GameCard } from "@/lib/types";
 import { Cover, StoreIcon } from "./Cover";
 import { GiftArt } from "./GiftArt";
-import { MetacriticBadge, useMetacritic } from "./MetacriticBadge";
+import { useScores } from "@/lib/scores";
+import { ScoreBadge } from "./MetacriticBadge";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 export function GameModal({ card, onClose }: { card: GameCard | null; onClose: () => void }) {
   const current = useComparison(card?.pc ? card.title : null); // nas outras guias o card já traz todas as lojas
   const checking = !!card?.pc && !current?.done;
-  const meta = useMetacritic(card);
+  const scores = useScores(card);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -91,9 +92,15 @@ export function GameModal({ card, onClose }: { card: GameCard | null; onClose: (
                       {checking ? "Conferindo as outras lojas…" : rows.length > 1 ? `Comparado em ${rows.length} lojas` : "Encontrado em 1 das lojas que comparamos"}
                     </p>
                     <AnimatePresence>
-                      {meta && (
-                        <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", bounce: 0.4, duration: 0.5 }}>
-                          <MetacriticBadge m={meta} pcOnly={!card.pc} />
+                      {(scores?.metacritic || scores?.opencritic) && (
+                        <motion.div
+                          initial={{ opacity: 0, scale: 0.8 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          transition={{ type: "spring", bounce: 0.4, duration: 0.5 }}
+                          className="flex items-center gap-4"
+                        >
+                          {scores.metacritic && <ScoreBadge m={scores.metacritic} source="metacritic" />}
+                          {scores.opencritic && <ScoreBadge m={scores.opencritic} source="opencritic" />}
                         </motion.div>
                       )}
                     </AnimatePresence>

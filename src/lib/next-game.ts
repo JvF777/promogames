@@ -5,7 +5,7 @@ import { consoleCatalog, gameKey, type StoreTraits } from "./consoles";
 import { getJSON } from "./http";
 import { GENRES, type Answers, type Genre, type Pick, type Style } from "./next-game-quiz";
 import { pcCatalog, steamIndex } from "./pc";
-import { baseKey, metacriticOf } from "./metacritic";
+import { baseKey, scoresFor } from "./metacritic";
 import { pool } from "./pool";
 import type { GameCard } from "./types";
 
@@ -187,8 +187,7 @@ export async function nextGames(a: Answers): Promise<{ picks: Pick[]; total: num
 
   // nota do Metacritic dos que vão para a roleta
   await pool(top, 4, async (p) => {
-    const id = apps.get(p.card.key);
-    const m = id ? await metacriticOf(id).catch(() => null) : null;
+    const m = (await scoresFor({ title: p.card.title, app: apps.get(p.card.key) }).catch(() => null))?.metacritic;
     if (!m) return;
     p.metacritic = m;
     if (m.score >= 75) p.why.splice(p.why.length - 1, 0, `Nota ${m.score} no Metacritic`);

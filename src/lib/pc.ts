@@ -130,13 +130,6 @@ async function steamSearch(term: string): Promise<Offer[]> {
   cacheLife({ stale: 300, revalidate: 3600, expire: 14400 });
   return readSteam(`term=${term}&start=0&count=50`);
 }
-/** Número na Steam do jogo com este nome; `key` diz quando dois nomes são o mesmo jogo. */
-export async function steamFind(title: string, key: (t: string) => string): Promise<string | null> {
-  const want = key(title);
-  if (!want) return null;
-  const found = await steamSearch(want).catch(() => [] as Offer[]);
-  return found.find((o) => key(o.title) === want)?.id ?? null;
-}
 async function steamDetails(found: Offer[]): Promise<Offer[]> {
   "use cache";
   cacheLife({ stale: 300, revalidate: 3600, expire: 14400 });

@@ -26,5 +26,9 @@ export type GameCard = {
   rows: PriceRow[]; // preços já conhecidos, do menor para o maior (sempre tem ao menos um)
 };
 
+/** Nota da crítica e a página dela. */
+export type Score = { score: number; url: string };
+export type Scores = { metacritic?: Score; opencritic?: Score };
+
 /** Comparação de um jogo de PC. `failed` = lojas que não responderam agora. */
 export type Comparison = { rows: PriceRow[]; failed: string[] };

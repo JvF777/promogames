@@ -121,3 +121,25 @@ export async function itadGiftCards(): Promise<{ name: string; price: number; no
   const prices = await call<{ id: string; deals: Deal[] }[]>(`/games/prices/v3?country=BR&shops=${shopsParam("nuuvem")}`, [...games.keys()].slice(0, 200));
   return prices.flatMap((p) => p.deals.flatMap((d) => toOffer(games.get(p.id)!, d))).map((o) => ({ name: o.title, price: o.price, normal: o.normal, link: o.link }));
 }
+
+/** Jogo na API pelo nome exato, ou null. */
+export async function itadTitleId(title: string): Promise<string | null> {
+  "use cache";
+  cacheLife({ stale: 3600, revalidate: 7 * 86400, expire: 30 * 86400 });
+  const j = await call<Record<string, string | null>>("/lookup/id/title/v1", [title]);
+  return j[title] ?? null;
+}
+
+type Review = { score: number | null; source: string; url: string };
+
+/** Notas do jogo que a API reúne: Metacritic (crítica) e OpenCritic. */
+export async function itadReviews(game: string): Promise<{ metacritic?: { score: number; url: string }; opencritic?: { score: number; url: string } }> {
+  "use cache";
+  cacheLife({ stale: 3600, revalidate: 7 * 86400, expire: 30 * 86400 });
+  const j = await call<{ reviews?: Review[] }>(`/games/info/v2?id=${encodeURIComponent(game)}`);
+  const pick = (source: string) => {
+    const r = j.reviews?.find((x) => x.source === source && x.score);
+    return r && /^https:\/\/(www\.)?(metacritic|opencritic)\.com\//.test(r.url) ? { score: r.score!, url: r.url } : undefined;
+  };
+  return { metacritic: pick("Metascore"), opencritic: pick("OpenCritic") };
+}
